@@ -50,6 +50,10 @@ import scala.concurrent.duration.FiniteDuration
   * implicit dialogs (2 round trips). `true` restores the previous
   * `GetMessageId` + `InitDialog` + delivery + `ExitDialog` flow (4 round trips)
   * with an intermediary-issued message id also for `request`.
+  *
+  * `contentRefId` is the RefID of the outgoing content container. The
+  * transport profile of the Fachstandard fixes it; the XMeld profile requires
+  * `XMELD_DATA` and the intermediary rejects other values (T099).
   */
 final case class OsciConfig(
     tenantId: TenantId,
@@ -64,7 +68,8 @@ final case class OsciConfig(
     readTimeout: FiniteDuration = OsciHttpTransport.DefaultReadTimeout,
     contentSignatures: ContentSignaturePolicy = ContentSignaturePolicy.Warn,
     capturePayloads: Boolean = false,
-    explicitDialog: Boolean = false
+    explicitDialog: Boolean = false,
+    contentRefId: String = OsciConfig.DefaultContentRefId
 )
 
 object OsciConfig {
@@ -72,4 +77,6 @@ object OsciConfig {
     "http://www.osci.de/xmeld2611/xmeld2611Personensuche.wsdl"
 
   val DefaultSubject: String = "XMeld"
+
+  val DefaultContentRefId: String = "XMELD_DATA"
 }

@@ -17,7 +17,7 @@
 package de.thatscalaguy.zustellix.osci.internal
 
 import cats.effect.IO
-import de.thatscalaguy.zustellix.osci.{ContentSignaturePolicy, OsciError, OsciHttpTransport}
+import de.thatscalaguy.zustellix.osci.{ContentSignaturePolicy, OsciConfig, OsciError, OsciHttpTransport}
 import de.thatscalaguy.zustellix.utils.cert.{
   CertAlias,
   CertCredential,
@@ -128,7 +128,7 @@ class OsciBibBridgeRotationSpec extends CatsEffectSuite {
       certs <- InMemoryCertManager.make[IO](Map.empty[CertAlias, CertCredential])
       e     <- interceptIO[CertManagerError.UnknownCert](
                  OsciBibBridge
-                   .resource[IO](certs, alias, transport, ContentSignaturePolicy.Warn, explicitDialog = false)
+                   .resource[IO](certs, alias, transport, ContentSignaturePolicy.Warn, explicitDialog = false, OsciConfig.DefaultContentRefId)
                    .use_
                )
     } yield assertEquals(e.alias, alias)
@@ -139,7 +139,7 @@ class OsciBibBridgeRotationSpec extends CatsEffectSuite {
       certs <- InMemoryCertManager.make[IO](Map(alias -> CertCredential(Array[Byte](1, 2, 3), "pw")))
       _     <- interceptIO[OsciError.Certificate](
                  OsciBibBridge
-                   .resource[IO](certs, alias, transport, ContentSignaturePolicy.Warn, explicitDialog = false)
+                   .resource[IO](certs, alias, transport, ContentSignaturePolicy.Warn, explicitDialog = false, OsciConfig.DefaultContentRefId)
                    .use_
                )
     } yield ()

@@ -107,7 +107,7 @@ object OsciClient {
     Resource.eval(certSource)
       .flatMap(
         internal.OsciBibBridge
-          .resource[F](_, transport, config.contentSignatures, config.explicitDialog)
+          .resource[F](_, transport, config.contentSignatures, config.explicitDialog, config.contentRefId)
       )
       .map { bridge =>
         new internal.OsciClientImpl[F](
@@ -149,7 +149,7 @@ object OsciClient {
   ): Resource[F, OsciClient[F]] = {
     val resolver = internal.AgsResolver[F](dvdv, config)
     internal.OsciBibBridge
-      .resource[F](certs, alias, transport, config.contentSignatures, config.explicitDialog)
+      .resource[F](certs, alias, transport, config.contentSignatures, config.explicitDialog, config.contentRefId)
       .map { bridge =>
         new internal.OsciClientImpl[F](
           TenantId(alias.value), config.subject, bridge, resolver, sink, config.capturePayloads

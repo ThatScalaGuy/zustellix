@@ -942,6 +942,7 @@ tenant.flensburg.readTimeoutMs    = 60000
 tenant.flensburg.contentSignatures = require
 tenant.flensburg.capturePayloads   = true
 tenant.flensburg.explicitDialog    = false
+tenant.flensburg.contentRefId      = XMELD_DATA
 
 tenant.kiel.cert.type     = pem
 tenant.kiel.cert.path     = /secrets/kiel-cert.pem
@@ -957,7 +958,10 @@ optional and default to 10 s / 120 s; `contentSignatures` is optional —
 `false`, see [Laufzettel](#laufzettel); `explicitDialog` is optional —
 `true` restores the 4-round-trip wire profile with an intermediary-issued
 `messageId` for `request`, default `false`, see
-[Wire round trips](#wire-round-trips).)
+[Wire round trips](#wire-round-trips); `contentRefId` is optional and sets
+the RefID of the outgoing content container, default `XMELD_DATA` as the
+XMeld transport profile requires. The intermediary rejects a wrong value
+with `T099`.)
 
 `fromConfigs` is all-or-nothing: every tenant client is built eagerly when
 the resource is acquired, and a tenant whose cert fails to load fails the

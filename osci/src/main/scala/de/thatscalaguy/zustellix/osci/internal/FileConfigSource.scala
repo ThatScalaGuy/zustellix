@@ -40,6 +40,7 @@ import scala.jdk.CollectionConverters.*
  *   tenant.<id>.contentSignatures      = require | warn      (optional, default warn)
  *   tenant.<id>.capturePayloads        = true | false        (optional, default false)
  *   tenant.<id>.explicitDialog         = true | false        (optional, default false)
+ *   tenant.<id>.contentRefId           = <refid>             (optional, default XMELD_DATA)
  * }}}
  *
  *  The intermediary is no longer configured here — it is resolved per send
@@ -119,6 +120,13 @@ private[osci] final class FileConfigSource[F[_]: Sync](path: Path) extends Confi
         }
       }
 
+    val contentRefId =
+      kv.get("contentRefId").fold(OsciConfig.DefaultContentRefId) { v =>
+        val t = v.trim
+        if t.isEmpty then throw OsciError.Config(s"tenant.$id.contentRefId must not be empty")
+        t
+      }
+
     OsciConfig(
       tenantId       = TenantId(id),
       certSource     = Some(certSource),
@@ -128,7 +136,8 @@ private[osci] final class FileConfigSource[F[_]: Sync](path: Path) extends Confi
       readTimeout    = timeoutMs("readTimeoutMs", OsciHttpTransport.DefaultReadTimeout),
       contentSignatures = contentSignatures,
       capturePayloads   = bool("capturePayloads"),
-      explicitDialog    = bool("explicitDialog")
+      explicitDialog    = bool("explicitDialog"),
+      contentRefId      = contentRefId
     )
   }
 }

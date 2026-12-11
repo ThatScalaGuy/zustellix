@@ -180,9 +180,12 @@ private[osci] object OsciBibSupport {
   def signedEncryptedPayload(
       xml:        String,
       signer:     Originator,
-      encryptFor: Addressee
+      encryptFor: Addressee,
+      refId:      String
   ): EncryptedDataOSCI = {
     val container = new ContentContainer()
+    // Transport profiles check this id (XMeld: "XMELD_DATA"); the library default is "contentcontainer<n>".
+    container.setRefID(refId)
     container.addContent(new Content(xml))
     container.sign(signer)
     val encrypted = new EncryptedDataOSCI(container)

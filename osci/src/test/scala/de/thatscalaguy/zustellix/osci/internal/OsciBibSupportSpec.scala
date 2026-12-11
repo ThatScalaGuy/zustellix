@@ -30,7 +30,7 @@ import de.osci.osci12.OSCIException
 import de.osci.osci12.common.OSCIExceptionCodes.OSCIErrorCodes
 import de.osci.osci12.common.{OSCIErrorException, SoapClientException, SoapServerException}
 import de.osci.osci12.messageparts.{Content, ContentContainer, EncryptedDataOSCI, Timestamp}
-import de.osci.osci12.roles.Originator
+import de.osci.osci12.roles.{Addressee, Originator}
 import de.osci.osci12.samples.impl.crypto.{PKCS12Decrypter, PKCS12Signer}
 
 import java.math.BigInteger
@@ -344,6 +344,23 @@ class OsciBibSupportSpec extends FunSuite {
     val msg = new de.osci.osci12.messagetypes.OSCIMessage() {}
     msg.addRole(decryptWith)
     new EncryptedDataOSCI(encData, msg)
+  }
+
+  test("signedEncryptedPayload stamps the given RefID on the content container") {
+    def p12 = getClass.getClassLoader.getResourceAsStream("test-cert.p12")
+    val addressee = new Addressee(new PKCS12Signer(p12, "test"), new PKCS12Decrypter(p12, "test"))
+    val enc = signedEncryptedPayload("<xml>refid</xml>", signingRole, addressee, "XMELD_DATA")
+    val out = new java.io.ByteArrayOutputStream()
+    enc.writeXML(out, false)
+    val encData =
+      de.osci.osci12.encryption.EncryptedDataBuilder.createFromXmlBytes(out.toByteArray)
+    val msg = new de.osci.osci12.messagetypes.OSCIMessage() {}
+    // The signature parser resolves the author's role by RefID, so the carrier knows both roles.
+    msg.addRole(signingRole)
+    msg.addRole(addressee)
+    val container = new EncryptedDataOSCI(encData, msg).decrypt(addressee)
+    assertEquals(container.getRefID, "XMELD_DATA")
+    assertEquals(firstContentData(List(container)), Some("<xml>refid</xml>"))
   }
 
   test("extractVerifiedXml decrypts a real EncryptedDataOSCI encrypted for test-cert.p12") {

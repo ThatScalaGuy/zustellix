@@ -19,7 +19,7 @@ package de.thatscalaguy.zustellix.osci.internal
 import cats.effect.{Ref, Resource, Sync}
 import cats.syntax.all.*
 import de.thatscalaguy.zustellix.utils.cert.{CertAlias, CertCredential, CertManager, CertSource}
-import de.thatscalaguy.zustellix.osci.{ContentSignaturePolicy, OsciError, OsciReceipt}
+import de.thatscalaguy.zustellix.osci.{ContentSignaturePolicy, OsciConfig, OsciError, OsciReceipt}
 
 import de.osci.osci12.common.DialogHandler
 import de.osci.osci12.extinterfaces.TransportI
@@ -41,10 +41,11 @@ private[osci] object OsciBibBridge {
       certSource: CertSource,
       transport:  TransportI,
       contentSignatures: ContentSignaturePolicy,
-      explicitDialog: Boolean = false
+      explicitDialog: Boolean = false,
+      contentRefId: String = OsciConfig.DefaultContentRefId
   ): Resource[F, OsciTransport[F]] =
     Resource.eval(originator[F](certSource))
-      .map(o => new OsciBibBridgeImpl[F](o.pure[F], transport, contentSignatures, explicitDialog))
+      .map(o => new OsciBibBridgeImpl[F](o.pure[F], transport, contentSignatures, explicitDialog, contentRefId))
 
   /** Alias-keyed path: the same PKCS12 the DVDV client uses, supplied by the
    *  shared [[de.thatscalaguy.zustellix.utils.cert.CertManager]] as bytes
@@ -60,11 +61,12 @@ private[osci] object OsciBibBridge {
       contentSignatures: ContentSignaturePolicy,
       // No default here — Scala allows default arguments on only one
       // overloaded variant (the CertSource one carries it).
-      explicitDialog: Boolean
+      explicitDialog: Boolean,
+      contentRefId: String
   ): Resource[F, OsciTransport[F]] =
     Resource.eval(managedOriginator[F](certs, alias)).flatMap { resolve =>
       Resource.eval(resolve)
-        .as(new OsciBibBridgeImpl[F](resolve, transport, contentSignatures, explicitDialog))
+        .as(new OsciBibBridgeImpl[F](resolve, transport, contentSignatures, explicitDialog, contentRefId))
     }
 
   /** An effect that resolves the alias in the [[de.thatscalaguy.zustellix.utils.cert.CertManager]]
@@ -159,7 +161,8 @@ private[osci] final class OsciBibBridgeImpl[F[_]: Sync](
     resolveOriginator: F[Originator],
     transport: TransportI,
     contentSignatures: ContentSignaturePolicy,
-    explicitDialog: Boolean = false
+    explicitDialog: Boolean = false,
+    contentRefId: String = OsciConfig.DefaultContentRefId
 ) extends OsciTransport[F] {
 
   import OsciBibSupport.*
@@ -197,7 +200,7 @@ private[osci] final class OsciBibBridgeImpl[F[_]: Sync](
             mediate.setQualityOfTimeStampCreation(false)
             mediate.setQualityOfTimeStampReception(false)
 
-            mediate.addEncryptedData(signedEncryptedPayload(xml, originator, addressee))
+            mediate.addEncryptedData(signedEncryptedPayload(xml, originator, addressee, contentRefId))
 
             val r = mediate.send()
             checkFeedback(r.getFeedback, msgId)
@@ -283,7 +286,7 @@ private[osci] final class OsciBibBridgeImpl[F[_]: Sync](
     storeDelivery.setQualityOfTimeStampCreation(false)
     storeDelivery.setQualityOfTimeStampReception(false)
 
-    storeDelivery.addEncryptedData(signedEncryptedPayload(xml, originator, addressee))
+    storeDelivery.addEncryptedData(signedEncryptedPayload(xml, originator, addressee, contentRefId))
 
     val r = storeDelivery.send()
     checkFeedback(r.getFeedback, Some(msgId))

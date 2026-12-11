@@ -230,6 +230,44 @@ class ConfigSourceSpec extends CatsEffectSuite {
     }
   }
 
+  test("file parses optional contentRefId and defaults it to XMELD_DATA when absent") {
+    val props =
+      """tenant.alice.cert.type      = pkcs12
+        |tenant.alice.cert.path      = /keys/alice.p12
+        |tenant.alice.cert.password  = pw
+        |tenant.alice.contentRefId   = XFAMILIE_DATA  
+        |tenant.bob.cert.type        = pkcs12
+        |tenant.bob.cert.path        = /keys/bob.p12
+        |tenant.bob.cert.password    = pw
+        |""".stripMargin
+
+    val tmp = Files.createTempFile("osci-cfg-", ".properties")
+    Files.writeString(tmp, props)
+    tmp.toFile.deleteOnExit()
+
+    ConfigSource.file[IO](tmp).load.map { m =>
+      assertEquals(m(TenantId("alice")).contentRefId, "XFAMILIE_DATA")
+      assertEquals(m(TenantId("bob")).contentRefId, "XMELD_DATA")
+    }
+  }
+
+  test("file raises Config error on an empty contentRefId") {
+    val props =
+      """tenant.alice.cert.type      = pkcs12
+        |tenant.alice.cert.path      = /keys/alice.p12
+        |tenant.alice.cert.password  = pw
+        |tenant.alice.contentRefId   =
+        |""".stripMargin
+
+    val tmp = Files.createTempFile("osci-cfg-", ".properties")
+    Files.writeString(tmp, props)
+    tmp.toFile.deleteOnExit()
+
+    interceptIO[OsciError.Config](ConfigSource.file[IO](tmp).load).map { e =>
+      assert(e.getMessage.contains("contentRefId"), e.getMessage)
+    }
+  }
+
   test("file raises Config error on an unknown capturePayloads value") {
     val props =
       """tenant.alice.cert.type       = pkcs12
