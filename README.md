@@ -57,11 +57,11 @@ osci ──▶ dvdv ──▶ utils
 
 ```scala
 // build.sbt — pick the module you need (transitive deps are pulled in)
-libraryDependencies += "de.thatscalaguy" %% "zustellix-osci"  % "0.6.0"
+libraryDependencies += "de.thatscalaguy" %% "zustellix-osci"  % "0.7.0"
 // or just the directory client:
-libraryDependencies += "de.thatscalaguy" %% "zustellix-dvdv"  % "0.6.0"
+libraryDependencies += "de.thatscalaguy" %% "zustellix-dvdv"  % "0.7.0"
 // or only the cert utilities:
-libraryDependencies += "de.thatscalaguy" %% "zustellix-utils" % "0.6.0"
+libraryDependencies += "de.thatscalaguy" %% "zustellix-utils" % "0.7.0"
 ```
 
 > **Migrating from 0.1.x:** `zustellix-osci-xmeld` is frozen at 0.1.1 and
