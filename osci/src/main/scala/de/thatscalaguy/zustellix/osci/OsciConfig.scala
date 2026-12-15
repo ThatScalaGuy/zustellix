@@ -54,6 +54,11 @@ import scala.concurrent.duration.FiniteDuration
   * `contentRefId` is the RefID of the outgoing content container. The
   * transport profile of the Fachstandard fixes it; the XMeld profile requires
   * `XMELD_DATA` and the intermediary rejects other values (T099).
+  *
+  * `elementSelector` decides which service element to use when the recipient's
+  * service description holds more than one candidate. The default
+  * [[ServiceElementSelector.Strict]] fails with
+  * [[OsciError.AmbiguousServiceElement]].
   */
 final case class OsciConfig(
     tenantId: TenantId,
@@ -69,7 +74,8 @@ final case class OsciConfig(
     contentSignatures: ContentSignaturePolicy = ContentSignaturePolicy.Warn,
     capturePayloads: Boolean = false,
     explicitDialog: Boolean = false,
-    contentRefId: String = OsciConfig.DefaultContentRefId
+    contentRefId: String = OsciConfig.DefaultContentRefId,
+    elementSelector: ServiceElementSelector = ServiceElementSelector.Strict
 )
 
 object OsciConfig {

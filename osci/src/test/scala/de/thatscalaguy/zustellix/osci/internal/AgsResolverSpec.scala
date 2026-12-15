@@ -298,6 +298,77 @@ class AgsResolverSpec extends CatsEffectSuite {
     }
   }
 
+  test("elementSelector picks among two OSCI_ADDRESSEE elements") {
+    val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-a/osci"), Some(testCertB64)),
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-b/osci"), Some(otherCertB64)),
+      element(ServiceElementType.OSCI_INTERMEDIARY, Some("https://intermed/osci"),    Some(testCertB64))
+    )))))
+    var seen = List.empty[(OrganizationKey, ServiceElementType, Int)]
+    val selector: ServiceElementSelector = (r, k, cs) => {
+      seen = seen :+ ((r, k, cs.size))
+      cs.find(_.serviceElementUri.contains("https://recipient-b/osci"))
+    }
+    AgsResolver[IO](dvdv, Cfg.copy(elementSelector = selector)).resolve(TestAgs).map { route =>
+      assertEquals(route.addresseeUri.toString, "https://recipient-b/osci")
+      assert(route.addresseeCipher.getEncoded.sameElements(certBytes(otherCertB64)))
+      assertEquals(seen, List((TestAgs, ServiceElementType.OSCI_ADDRESSEE, 2)))
+    }
+  }
+
+  test("elementSelector First picks the first OSCI_INTERMEDIARY element") {
+    val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient/osci"),  Some(testCertB64)),
+      element(ServiceElementType.OSCI_INTERMEDIARY, Some("https://intermed-a/osci"), Some(testCertB64)),
+      element(ServiceElementType.OSCI_INTERMEDIARY, Some("https://intermed-b/osci"), Some(otherCertB64))
+    )))))
+    AgsResolver[IO](dvdv, Cfg.copy(elementSelector = ServiceElementSelector.First)).resolve(TestAgs).map { route =>
+      assertEquals(route.intermedUri.toString, "https://intermed-a/osci")
+    }
+  }
+
+  test("elementSelector returning an element that is not a candidate raises AmbiguousServiceElement") {
+    val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-a/osci"), Some(testCertB64)),
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-b/osci"), Some(otherCertB64)),
+      element(ServiceElementType.OSCI_INTERMEDIARY, Some("https://intermed/osci"),    Some(testCertB64))
+    )))))
+    val foreign  = element(ServiceElementType.OSCI_ADDRESSEE, Some("https://elsewhere/osci"), Some(testCertB64))
+    val selector: ServiceElementSelector = (_, _, _) => Some(foreign)
+    AgsResolver[IO](dvdv, Cfg.copy(elementSelector = selector)).resolve(TestAgs).attempt.map {
+      case Left(OsciError.AmbiguousServiceElement(TestAgs, "OSCI_ADDRESSEE", 2)) => ()
+      case other => fail(s"unexpected: $other")
+    }
+  }
+
+  test("elementSelector that throws raises OsciError.Config") {
+    val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-a/osci"), Some(testCertB64)),
+      element(ServiceElementType.OSCI_ADDRESSEE,    Some("https://recipient-b/osci"), Some(otherCertB64)),
+      element(ServiceElementType.OSCI_INTERMEDIARY, Some("https://intermed/osci"),    Some(testCertB64))
+    )))))
+    val selector: ServiceElementSelector = (_, _, _) => throw new IllegalStateException("boom")
+    AgsResolver[IO](dvdv, Cfg.copy(elementSelector = selector)).resolve(TestAgs).attempt.map {
+      case Left(e: OsciError.Config) => assert(e.reason.contains("boom"), e.reason)
+      case other => fail(s"unexpected: $other")
+    }
+  }
+
+  test("elementSelector picks among CIPHER_CERTIFICATE elements sharing the fallback name") {
+    val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
+      element(ServiceElementType.OSCI_ADDRESSEE,     Some("https://recipient/osci"), None,               name = Some("addr")),
+      element(ServiceElementType.OSCI_INTERMEDIARY,  Some("https://intermed/osci"),  Some(testCertB64),  name = Some("intm")),
+      element(ServiceElementType.CIPHER_CERTIFICATE, Some("https://addr/cipher-a"),  Some(testCertB64),  name = Some("addr")),
+      element(ServiceElementType.CIPHER_CERTIFICATE, Some("https://addr/cipher-b"),  Some(otherCertB64), name = Some("addr"))
+    )))))
+    val selector: ServiceElementSelector = (_, k, cs) =>
+      if (k == ServiceElementType.CIPHER_CERTIFICATE) cs.find(_.serviceElementUri.contains("https://addr/cipher-b"))
+      else None
+    AgsResolver[IO](dvdv, Cfg.copy(elementSelector = selector)).resolve(TestAgs).map { route =>
+      assert(route.addresseeCipher.getEncoded.sameElements(certBytes(otherCertB64)))
+    }
+  }
+
   test("unnamed addressee without inline cipher does not fall back to an unnamed CIPHER_CERTIFICATE") {
     val dvdv = stubDvdv((_, _) => IO.pure(Some(serviceWithElements(List(
       element(ServiceElementType.OSCI_ADDRESSEE,     Some("https://recipient/osci"), None),
