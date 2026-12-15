@@ -56,7 +56,8 @@ object OsciError {
       )
 
   /** The service description resolved for `recipient` has `count` (> 1)
-   *  service elements of type `kind`, so the route is not unique. For
+   *  service elements of type `kind`, so the route is not unique, and
+   *  [[OsciConfig.elementSelector]] picked none of them. For
    *  `CIPHER_CERTIFICATE` it counts the standalone cipher elements that share
    *  the description name of an element without an inline cipher cert.
    */

@@ -16,6 +16,7 @@
 
 package de.thatscalaguy.zustellix.osci.internal
 
+import cats.data.NonEmptyList
 import cats.effect.Sync
 import cats.syntax.all.*
 import de.thatscalaguy.zustellix.dvdv.DvdvClient
@@ -45,11 +46,22 @@ object AgsResolver {
         }
 
       private def buildRoute(recipient: OrganizationKey, elems: List[ServiceElementInfo]): F[OsciRoute] = {
+        // More than one candidate: the configured selector picks one, or the
+        // route is ambiguous. The selector is user code, so a throw becomes an OsciError.
+        def pick(t: ServiceElementType, many: NonEmptyList[ServiceElementInfo]): F[ServiceElementInfo] =
+          Sync[F]
+            .delay(config.elementSelector.select(recipient, t, many))
+            .adaptError { case e => OsciError.Config(s"elementSelector failed for '$t': ${e.getMessage}") }
+            .flatMap {
+              case Some(e) if many.toList.contains(e) => Sync[F].pure(e)
+              case _ => Sync[F].raiseError(OsciError.AmbiguousServiceElement(recipient, t.toString, many.size))
+            }
+
         def find(t: ServiceElementType): F[ServiceElementInfo] =
           elems.filter(_.serviceElementType.contains(t)) match {
             case e :: Nil => Sync[F].pure(e)
             case Nil      => Sync[F].raiseError(OsciError.ServiceElementMissing(recipient, t.toString))
-            case many     => Sync[F].raiseError(OsciError.AmbiguousServiceElement(recipient, t.toString, many.size))
+            case h :: t2  => pick(t, NonEmptyList(h, t2))
           }
 
         // An element's content-encryption cert is its inline cipher cert; if
@@ -69,9 +81,8 @@ object AgsResolver {
                 ) match {
                   case Nil      => Sync[F].pure(None)
                   case c :: Nil => Sync[F].pure(c.cipherCertificate)
-                  case many     => Sync[F].raiseError(
-                                     OsciError.AmbiguousServiceElement(recipient, "CIPHER_CERTIFICATE", many.size)
-                                   )
+                  case h :: t   => pick(ServiceElementType.CIPHER_CERTIFICATE, NonEmptyList(h, t))
+                                     .map(_.cipherCertificate)
                 }
               }
           }

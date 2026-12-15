@@ -851,6 +851,39 @@ Fully verified content yields `ContentSignatureStatus.Valid`. The check
 verifies the signatures cryptographically against the certificates embedded
 in the message; certificate chain/trust validation stays with the caller.
 
+### Ambiguous service descriptions
+
+A recipient's DVDV service description can list more than one
+`OSCI_ADDRESSEE` or `OSCI_INTERMEDIARY` element, or more than one standalone
+`CIPHER_CERTIFICATE` with the fallback name. By default the client then fails
+with `OsciError.AmbiguousServiceElement`. Set `OsciConfig.elementSelector` to
+pick one instead:
+
+```scala
+import de.thatscalaguy.zustellix.dvdv.model.ServiceElementType
+import de.thatscalaguy.zustellix.osci.ServiceElementSelector
+
+val preferProd: ServiceElementSelector = (recipient, kind, candidates) =>
+  kind match {
+    case ServiceElementType.CIPHER_CERTIFICATE => None // keep failing here
+    case _ => candidates.find(_.serviceElementUri.exists(_.contains("prod")))
+  }
+
+val osciConfig = OsciConfig(tenantId = TenantId("t"), certSource = Some(cert))
+  .copy(elementSelector = preferProd)
+```
+
+The selector runs once per ambiguous lookup, and only when there are at
+least two candidates. `kind` is `OSCI_ADDRESSEE`, `OSCI_INTERMEDIARY` or
+`CIPHER_CERTIFICATE`. For `CIPHER_CERTIFICATE` it can run twice in one
+resolve (addressee and intermediary fallback); the candidates then share the
+description name of the element being resolved. Returning `None`, or an
+element that is not one of `candidates`, raises `AmbiguousServiceElement`.
+A selector that throws raises `OsciError.Config`. `ServiceElementSelector.Strict`
+(the default) never picks, `ServiceElementSelector.First` takes the first
+candidate. `ConfigSource.file` cannot set a selector; use
+`ConfigSource.static` or your own `ConfigSource` for that.
+
 ### HTTP timeouts and custom transport
 
 All wire operations go through an `OsciHttpTransport` — a drop-in for
@@ -1076,7 +1109,7 @@ All failures are an `OsciError` (a `RuntimeException`):
 | `RecipientNotInDvdv`   | DVDV has no service registered for the recipient key + service URI |
 | `RecipientCertMissing` | the service description has no cipher certificate for the element in `kind` |
 | `ServiceElementMissing`| the `OSCI_ADDRESSEE` / `OSCI_INTERMEDIARY` element is absent or carries no `serviceElementUri` |
-| `AmbiguousServiceElement` | the service description has more than one `OSCI_ADDRESSEE` / `OSCI_INTERMEDIARY` element, or more than one standalone `CIPHER_CERTIFICATE` matches the fallback name, so the route is not unique |
+| `AmbiguousServiceElement` | the service description has more than one `OSCI_ADDRESSEE` / `OSCI_INTERMEDIARY` element, or more than one standalone `CIPHER_CERTIFICATE` matches the fallback name, so the route is not unique and `elementSelector` picked none (see [Ambiguous service descriptions](#ambiguous-service-descriptions)) |
 | `OsciTransport`        | osci-bibliothek transport / IO failure |
 | `OsciResponse`         | OSCI returned an error (`9xxx`) code — as feedback rows or as a SOAP fault; carries the `messageId` when one was already issued |
 | `NoSuchMessage`        | `fetch(messageId)` found no content for that id |
