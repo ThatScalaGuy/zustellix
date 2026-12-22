@@ -16,7 +16,7 @@ val JwtScalaV = "12.0.0"
 val Log4catsV = "2.8.0"
 val BouncyV = "1.87"
 val MunitCEV = "2.2.1"
-val OsciBibV = "2.6.1"
+val OsciBibV = "2.7.0"
 
 ThisBuild / tlJdkRelease := Some(17)
 ThisBuild / tlCiReleaseBranches := Seq()
